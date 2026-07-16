@@ -10,6 +10,7 @@ type RootCause =
     | StatusDesync
     | SnmpMisconfig
     | MultiDesalign
+    | InsufficientData
     | Unknown
     | Compliant
 
@@ -22,6 +23,7 @@ module RootCause =
         | "STATUS_DESYNC" -> StatusDesync
         | "SNMP_MISCONFIG" -> SnmpMisconfig
         | "MULTI_DESALIGN" -> MultiDesalign
+        | "INSUFFICIENT_DATA" -> InsufficientData
         | "COMPLIANT" -> Compliant
         | _ -> Unknown
 
@@ -33,6 +35,7 @@ module RootCause =
         | StatusDesync -> "Statut désynchronisé"
         | SnmpMisconfig -> "SNMP mal configuré"
         | MultiDesalign -> "Désalignement multi-SI"
+        | InsufficientData -> "Données insuffisantes"
         | Unknown -> "À investiguer"
         | Compliant -> "Compliant"
 
@@ -41,6 +44,7 @@ module RootCause =
         | Excepted -> "#8b95a1"
         | NotMonitored | WrongIp -> "#e05d5d"
         | StatusDesync | MultiDesalign -> "#e8b23e"
+        | InsufficientData -> "#e05d5d"
         | SnmpMisconfig -> "#d98cff"
         | Unknown -> "#ff7900"
 
@@ -48,15 +52,17 @@ module RootCause =
         | Excepted -> "EXCEPTED" | NotMonitored -> "NOT_MONITORED"
         | WrongIp -> "WRONG_IP" | StatusDesync -> "STATUS_DESYNC"
         | SnmpMisconfig -> "SNMP_MISCONFIG" | MultiDesalign -> "MULTI_DESALIGN"
+        | InsufficientData -> "INSUFFICIENT_DATA"
         | Unknown -> "UNKNOWN" | Compliant -> "COMPLIANT"
 
     /// Les filtres proposés aux CSM (ordre = priorité opérationnelle)
     let actionable =
         [ WrongIp; SnmpMisconfig; NotMonitored; StatusDesync
-          MultiDesalign; Unknown; Excepted ]
+          MultiDesalign; InsufficientData; Unknown; Excepted ]
 
 type Device =
-    { RouterName: string
+    { DeviceId: string
+      RouterName: string
       Customer: string
       Country: string
       Cause: RootCause
@@ -73,6 +79,8 @@ type Summary =
     { TotalDevices: int
       Compliant: int
       Excepted: int
-      ComplianceRateScope: float
+      DevicesInScope: int
+      ComplianceRateScope: float option
+      DataQualityErrors: int
       Target: float
       Breakdown: (RootCause * int) list }

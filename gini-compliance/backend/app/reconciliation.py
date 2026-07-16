@@ -8,6 +8,10 @@ from __future__ import annotations
 import pandas as pd
 from .domain import norm, is_valid_ip
 
+
+class InventorySchemaError(ValueError):
+    """Raised when an extract cannot support a reliable diagnosis."""
+
 # Mapping schéma réel → schéma canonique (tolérant aux variantes de casse)
 CANONICAL = {
     "router_name": ["Router Name", "router_name", "Routeur"],
@@ -39,6 +43,11 @@ SCORE_COLS = [
     "ora_global_score", "fedinv_global_score",
 ]
 
+REQUIRED_COLUMNS = {
+    "router_name", "cat_except", "admin_ip", "gini_existence",
+    "gini_polling_status", "gini_compliance",
+}
+
 
 def load_inventory(path: str) -> pd.DataFrame:
     if path.endswith((".xlsx", ".xls")):
@@ -52,15 +61,28 @@ def normalize(df: pd.DataFrame) -> pd.DataFrame:
     """Renomme vers le schéma canonique ; les colonnes absentes deviennent NA."""
     lower_map = {c.lower().strip(): c for c in df.columns}
     out = pd.DataFrame(index=df.index)
+    missing_columns: list[str] = []
     for canon, candidates in CANONICAL.items():
         col = next(
             (lower_map[c.lower()] for c in candidates if c.lower() in lower_map),
             None,
         )
+        if col is None and canon in REQUIRED_COLUMNS:
+            missing_columns.append(canon)
         out[canon] = df[col] if col is not None else pd.NA
+    if missing_columns:
+        raise InventorySchemaError(
+            "Missing required inventory columns: " + ", ".join(sorted(missing_columns))
+        )
     for c in SCORE_COLS:
         out[c] = pd.to_numeric(out[c], errors="coerce")
-    out["router_name"] = out["router_name"].astype(str).str.strip()
+    out["router_name"] = out["router_name"].fillna("").astype(str).str.strip()
+    occurrence = out.groupby("router_name", dropna=False).cumcount() + 1
+    duplicate = out["router_name"].duplicated(keep=False)
+    out["device_id"] = out["router_name"]
+    out.loc[duplicate, "device_id"] = (
+        out.loc[duplicate, "router_name"] + "::" + occurrence[duplicate].astype(str)
+    )
     return out
 
 
@@ -80,6 +102,24 @@ def enrich_agreement(df: pd.DataFrame) -> pd.DataFrame:
         lambda v: norm(v) in {"COMPLIANT", "YES", "OK", "TRUE", "1"}
     )
     df["is_excepted"] = df["cat_except"].map(lambda v: norm(v) != "")
-    # nb de systèmes de référence en désaccord (score < 1 ⇒ système non aligné)
-    df["n_systems_disagree"] = (df[SCORE_COLS].fillna(1.0) < 1.0).sum(axis=1)
+    df["in_kpi_scope"] = ~df["is_excepted"]
+    df["exclusion_reason"] = df["cat_except"].where(df["is_excepted"], "")
+    df["n_systems_observed"] = df[SCORE_COLS].notna().sum(axis=1)
+    df["n_systems_disagree"] = (df[SCORE_COLS] < 1.0).sum(axis=1)
+    df["data_quality_issues"] = df.apply(_data_quality_issues, axis=1)
     return df
+
+
+def _data_quality_issues(row: pd.Series) -> list[str]:
+    issues: list[str] = []
+    if not norm(row["router_name"]):
+        issues.append("router_name missing")
+    if not norm(row["gini_compliance"]):
+        issues.append("gini_compliance missing")
+    if not norm(row["gini_existence"]):
+        issues.append("gini_existence missing")
+    if int(row["n_systems_observed"]) < len(SCORE_COLS):
+        issues.append(
+            f"only {int(row['n_systems_observed'])}/{len(SCORE_COLS)} system scores observed"
+        )
+    return issues

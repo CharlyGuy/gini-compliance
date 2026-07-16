@@ -19,13 +19,16 @@ def diagnose_row(r: pd.Series) -> Verdict:
             recommendation=PLAYBOOKS[cause],
         )
 
+    # Scope is independent from compliance: exceptions always stay outside KPI.
+    if r["is_excepted"]:
+        return v(RootCause.EXCEPTED, [f"cat_except = {r['cat_except']}"])
+
     # 0. Compliant → rien à faire
     if r["is_compliant"]:
         return v(RootCause.COMPLIANT, ["gini_compliance = compliant"])
 
-    # 1. Exception légitime → hors périmètre KPI (à sortir du dénominateur)
-    if r["is_excepted"]:
-        return v(RootCause.EXCEPTED, [f"cat_except = {r['cat_except']}"])
+    if r["data_quality_issues"]:
+        return v(RootCause.INSUFFICIENT_DATA, list(r["data_quality_issues"]))
 
     # 2. Absent de l'outil de monitoring
     if not r["gini_present"]:

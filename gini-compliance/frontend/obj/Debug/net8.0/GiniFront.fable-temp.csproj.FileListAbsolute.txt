@@ -1,4 +1,0 @@
-C:\Users\NVDB6544\OneDrive - orange.com\Documents\Alternance\gini-compliance\gini-compliance\frontend\bin\Debug\net8.0\GiniFront.fable-temp.deps.json
-C:\Users\NVDB6544\OneDrive - orange.com\Documents\Alternance\gini-compliance\gini-compliance\frontend\obj\Debug\net8.0\GiniFront.fable-temp.GeneratedMSBuildEditorConfig.editorconfig
-C:\Users\NVDB6544\OneDrive - orange.com\Documents\Alternance\gini-compliance\gini-compliance\frontend\obj\Debug\net8.0\GiniFront.fable-temp.AssemblyInfoInputs.cache
-C:\Users\NVDB6544\OneDrive - orange.com\Documents\Alternance\gini-compliance\gini-compliance\frontend\obj\Debug\net8.0\GiniFront.fable-temp.AssemblyInfo.cs

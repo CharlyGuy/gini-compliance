@@ -13,7 +13,7 @@ import os
 import pandas as pd
 from .domain import PLAYBOOKS, RootCause, Stage, Verdict
 
-MODEL = os.getenv("CLAUDE_MODEL", "claude-fable-5")
+MODEL = os.getenv("CLAUDE_MODEL")
 
 INVESTIGATION_PROMPT = """Tu es un ingénieur réseau senior chez Orange Business.
 Un équipement est non-compliant au polling GINI et AUCUNE règle déterministe
@@ -32,13 +32,17 @@ Réponds UNIQUEMENT en JSON: {{"hypotheses":[{{"hypothese":"...","verification":
 def _client():
     try:
         from anthropic import Anthropic
-        return Anthropic()
+        return Anthropic(timeout=15.0, max_retries=2)
     except Exception:
         return None
 
 
 def agent_enabled() -> bool:
-    return os.getenv("GINI_ENABLE_AGENT", "0") == "1" and bool(os.getenv("ANTHROPIC_API_KEY"))
+    return (
+        os.getenv("GINI_ENABLE_AGENT", "0") == "1"
+        and bool(os.getenv("ANTHROPIC_API_KEY"))
+        and bool(MODEL)
+    )
 
 
 def investigate_unknown(row: pd.Series, verdict: Verdict) -> Verdict:
@@ -47,7 +51,7 @@ def investigate_unknown(row: pd.Series, verdict: Verdict) -> Verdict:
         verdict.recommendation = (
             PLAYBOOKS[RootCause.UNKNOWN]
             + " (Agent désactivé : positionner GINI_ENABLE_AGENT=1 et "
-              "ANTHROPIC_API_KEY pour l'investigation automatique.)"
+              "ANTHROPIC_API_KEY et CLAUDE_MODEL pour l'investigation automatique.)"
         )
         return verdict
 
@@ -55,10 +59,12 @@ def investigate_unknown(row: pd.Series, verdict: Verdict) -> Verdict:
     if client is None:
         return verdict
 
+    # Only normalized technical signals are sent externally. Customer names,
+    # router identifiers and raw IP addresses stay inside the application.
     context = {
         k: str(row.get(k)) for k in (
-            "router_name", "customer", "country", "st_type", "router_status",
-            "admin_ip", "gini_existence", "gini_polling_status",
+            "country", "st_type", "router_status", "ip_valid",
+            "gini_existence", "gini_polling_status",
             "cis_service_status", "marine_status", "snow_status",
             "n_systems_disagree",
         )
@@ -73,7 +79,13 @@ def investigate_unknown(row: pd.Series, verdict: Verdict) -> Verdict:
         )
         text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
         data = json.loads(text.strip().removeprefix("```json").removesuffix("```").strip())
-        hyps = data.get("hypotheses", [])[:2]
+        raw_hypotheses = data.get("hypotheses", [])
+        hyps = [
+            h for h in raw_hypotheses[:2]
+            if isinstance(h, dict)
+            and isinstance(h.get("hypothese"), str)
+            and isinstance(h.get("verification"), str)
+        ]
         verdict.stage = Stage.AGENT
         verdict.evidence += [f"Hypothèse agent : {h['hypothese']}" for h in hyps]
         verdict.recommendation = " | ".join(

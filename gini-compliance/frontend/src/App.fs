@@ -56,11 +56,16 @@ let private kpiCard (label: string) (value: string) =
         Html.div [ prop.className "l"; prop.text label ] ] ]
 
 let private kpis (s: Summary) =
+    let compliance =
+        match s.ComplianceRateScope with
+        | Some rate -> sprintf "%.1f%% / %.0f%%" (rate * 100.) (s.Target * 100.)
+        | None -> "N/A (scope vide)"
     Html.div [ prop.className "kpis"; prop.children [
-        kpiCard "Devices en scope" (string (s.TotalDevices - s.Excepted))
-        kpiCard "Compliance (scope)"
-            (sprintf "%.1f%% / %.0f%%" (s.ComplianceRateScope * 100.) (s.Target * 100.))
+        kpiCard "Devices en scope" (string s.DevicesInScope)
+        kpiCard "Compliance (scope)" compliance
         kpiCard "Exceptions (hors KPI)" (string s.Excepted)
+        if s.DataQualityErrors > 0 then
+            kpiCard "Erreurs de données" (string s.DataQualityErrors)
         yield! s.Breakdown
                |> List.sortByDescending snd
                |> List.truncate 3
@@ -86,7 +91,7 @@ let private deviceTable (devices: Device list) dispatch =
         Html.tbody [
             for d in devices ->
                 Html.tr [
-                    prop.onClick (fun _ -> dispatch (SelectDevice d.RouterName))
+                    prop.onClick (fun _ -> dispatch (SelectDevice d.DeviceId))
                     prop.children [
                         Html.td [ prop.text d.RouterName ]
                         Html.td [ prop.text d.Customer ]

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+agentique_ai/
+
+# Runtime data and generated exports
+backend/data/*
+!backend/data/.gitkeep
+backend/outputs/*
+!backend/outputs/.gitkeep
+
+# Fable / .NET / Node
+frontend/node_modules/
+frontend/fable_modules/
+frontend/bin/
+frontend/obj/
+frontend/src/*.fs.js
+frontend/dist/
+frontend/GiniFront.fable-temp.csproj
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+

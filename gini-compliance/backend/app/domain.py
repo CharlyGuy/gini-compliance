@@ -16,6 +16,7 @@ class RootCause(str, Enum):
     STATUS_DESYNC = "STATUS_DESYNC"              # statut commercial vs réalité terrain (cessation, down)
     SNMP_MISCONFIG = "SNMP_MISCONFIG"            # device présent, IP ok, statuts alignés, polling KO
     MULTI_SYSTEM_DESALIGNMENT = "MULTI_DESALIGN" # ≥2 systèmes de référence en désaccord
+    INSUFFICIENT_DATA = "INSUFFICIENT_DATA"      # extract incomplete: diagnosis is unsafe
     UNKNOWN = "UNKNOWN"                          # résidu → étage 2 (IF) puis étage 3 (agent)
     COMPLIANT = "COMPLIANT"
 
@@ -77,6 +78,11 @@ PLAYBOOKS: dict[RootCause, str] = {
         "Ouvrir une réconciliation multi-systèmes : identifier la source de "
         "vérité (commande technique la plus récente) et propager le statut "
         "vers CIS, Marine, SNOW, ORA. Escalader au Data Owner."
+    ),
+    RootCause.INSUFFICIENT_DATA: (
+        "Corriger ou compléter les données source avant toute action réseau. "
+        "Le diagnostic est suspendu afin de ne pas transformer une absence de "
+        "données en cause racine."
     ),
     RootCause.UNKNOWN: (
         "Cas non couvert par les règles : transmis à l'investigation "

@@ -35,6 +35,7 @@ def _row(**overrides):
     ({"CIS global score": 0.0, "Marine Global Score": 0.0},
      RootCause.MULTI_SYSTEM_DESALIGNMENT),
     ({"GINI Polling Status": "KO"}, RootCause.SNMP_MISCONFIG),
+    ({"Gini Polling Compliance": None}, RootCause.INSUFFICIENT_DATA),
     ({}, RootCause.UNKNOWN),  # non-compliant mais tout semble aligné
 ])
 def test_root_causes(overrides, expected):
@@ -43,3 +44,9 @@ def test_root_causes(overrides, expected):
 def test_priority_exception_over_everything():
     r = _row(**{"Cat Except": "DESK", "GINI Existence": "NO"})
     assert diagnose_row(r).cause == RootCause.EXCEPTED
+
+
+def test_exception_is_out_of_scope_even_when_compliant():
+    r = _row(**{"Cat Except": "DESK", "Gini Polling Compliance": "COMPLIANT"})
+    assert diagnose_row(r).cause == RootCause.EXCEPTED
+    assert not r["in_kpi_scope"]
