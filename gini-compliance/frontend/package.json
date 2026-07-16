@@ -1,0 +1,10 @@
+{
+  "name": "gini-front",
+  "private": true,
+  "scripts": {
+    "start": "dotnet fable watch --run vite",
+    "build": "dotnet fable --run vite build"
+  },
+  "dependencies": { "react": "^18.3.1", "react-dom": "^18.3.1" },
+  "devDependencies": { "vite": "^5.4.0" }
+}
